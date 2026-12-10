@@ -1,4 +1,4 @@
-import { Nav, Reveal, ParticleGlobe } from "./client";
+import { Nav, Reveal, Showcase } from "./client";
 
 const EMAIL = "ansarifarhan2316@gmail.com";
 
@@ -26,7 +26,6 @@ export default function Home() {
   return (
     <>
       <header className="hero">
-        <ParticleGlobe />
         <div className="hero-inner wrap">
           <Nav />
 
@@ -59,6 +58,7 @@ export default function Home() {
                 I turn the<br /><span className="px">ordinary</span> into<br />brand &amp; digital<br /><span className="px">moments</span>
               </h1>
               <div className="side">
+                <Showcase />
                 <a className="btn" href="#work"><Play />SEE SELECTED WORK</a>
                 <div className="chips" aria-label="Tools">
                   <div className="chip"><b>Figma</b><span>design</span></div>
@@ -69,7 +69,7 @@ export default function Home() {
             </div>
             <div className="row-b">
               <p>Open to freelance, contract or full-time. <a className="accent" href="#contact">Schedule a call</a></p>
-              <p>Move your cursor &bull; Click the globe</p>
+              <p>Pick an app &bull; Tap a time slot</p>
             </div>
           </div>
         </div>

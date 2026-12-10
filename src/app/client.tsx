@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 const LINKS = ["work", "about", "process", "contact"];
 const label = (id: string) => (id === "contact" ? "TALK" : id.toUpperCase());
@@ -53,83 +53,94 @@ export function Nav() {
   );
 }
 
-/** Hero visual: an interactive particle globe. Tilts toward the cursor, dots near it glow
- *  and push away, a click sends a shockwave, and scrolling spins and scatters it. */
-export function ParticleGlobe() {
-  const ref = useRef<HTMLCanvasElement>(null);
+const APPS = [
+  { name: "Restro Sanjal", color: "#ef4444", title: "Live orders", sub: "Restaurant management", screen: "Orders", rows: ["Order #12 · Table 4", "Order #13 · Table 7", "Order #14 · Takeaway"], cta: "Send to kitchen" },
+  { name: "Doctor Booking", color: "#3b82f6", title: "Book a doctor", sub: "Pick a time", screen: "Booking", cta: "Book visit" },
+  { name: "Dental Clinic", color: "#14b8a6", title: "Dental check-up", sub: "Pick a time", screen: "Booking", cta: "Book check-up" },
+];
+const SLOTS = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30"];
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Types `text` out one character at a time; remount (via key) to restart. */
+function Typing({ text }: { text: string }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const step = reduced() ? text.length : 1;
+    const t = setInterval(() => setN((v) => Math.min(v + step, text.length)), 28);
+    return () => clearInterval(t);
+  }, [text]);
+  return <pre>{text.slice(0, n)}<span className="cursor" /></pre>;
+}
+
+/** Hero visual: editor + phone + browser showing the work. Tilts with the cursor,
+ *  auto-cycles the mobile apps until the visitor picks one. */
+export function Showcase() {
+  const [idx, setIdx] = useState(0);
+  const [auto, setAuto] = useState(true);
+  const [slot, setSlot] = useState(2);
+  const ref = useRef<HTMLDivElement>(null);
+  const app = APPS[idx];
+  const code = `const app = createApp({\n  name: "${app.name}",\n  platform: ["ios", "android"],\n});\n\napp.screen("${app.screen}");\napp.ship();`;
 
   useEffect(() => {
-    const c = ref.current!;
-    const ctx = c.getContext("2d")!;
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const N = 1100;
-    // Fibonacci sphere: evenly spread points; 4th value is a per-dot scatter amount
-    const pts = Array.from({ length: N }, (_, i) => {
-      const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), t = i * 2.39996;
-      return [Math.cos(t) * r, y, Math.sin(t) * r, Math.random()];
-    });
-    let w = 0, h = 0, yaw = 0, pitch = 0, tYaw = 0, tPitch = 0;
-    let mx = -1e4, my = -1e4, px = 0, py = 0, pulse = -1, raf = 0;
-    const t0 = performance.now();
+    if (!auto || reduced()) return;
+    const t = setInterval(() => setIdx((i) => (i + 1) % APPS.length), 5000);
+    return () => clearInterval(t);
+  }, [auto]);
 
-    const resize = () => {
-      const dpr = Math.min(devicePixelRatio, 2);
-      w = c.clientWidth; h = c.clientHeight;
-      c.width = w * dpr; c.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (reduce) draw(t0);
-    };
+  useEffect(() => {
+    if (reduced()) return;
     const move = (e: PointerEvent) => {
-      mx = e.clientX; my = e.clientY + scrollY; // canvas sits at the top of the page
-      tYaw = (e.clientX / innerWidth - 0.5) * 1.2;
-      tPitch = (e.clientY / innerHeight - 0.5) * 0.8;
+      ref.current?.style.setProperty("--ry", `${(e.clientX / innerWidth - 0.5) * 16}deg`);
+      ref.current?.style.setProperty("--rx", `${(0.5 - e.clientY / innerHeight) * 12}deg`);
     };
-    const down = (e: PointerEvent) => {
-      if (e.clientY + scrollY < h) { pulse = performance.now(); px = e.clientX; py = e.clientY + scrollY; }
-    };
-
-    function draw(now: number) {
-      if (!reduce) raf = requestAnimationFrame(draw);
-      if (scrollY > h) return; // hero is off screen
-      const p = Math.min(Math.max(scrollY / innerHeight, 0), 1);
-      yaw += (tYaw - yaw) * 0.05; pitch += (tPitch - pitch) * 0.05;
-      const a = yaw + (reduce ? 0 : (now - t0) / 1000 * 0.15) + p * 2;
-      const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(pitch), sb = Math.sin(pitch);
-      const cx = w >= 1024 ? w * 0.62 : w / 2, cy = h * 0.55;
-      const R = Math.min(w, h) * 0.34 * (1 + p * 0.5);
-      const wave = pulse >= 0 ? (now - pulse) * 0.9 : -1;
-      if (wave > 1600) pulse = -1;
-
-      ctx.clearRect(0, 0, w, h);
-      for (const [x, y, z, rnd] of pts) {
-        const x1 = x * ca - z * sa, z1 = x * sa + z * ca;
-        const y1 = y * cb - z1 * sb, z2 = y * sb + z1 * cb;
-        const s = R * (1 + p * rnd * 0.9), f = (z2 + 1) / 2; // f: 0 = back, 1 = front
-        let sx = cx + x1 * s, sy = cy + y1 * s, hot = 0;
-        const dx = sx - mx, dy = sy - my, d = Math.hypot(dx, dy);
-        if (d < 140 && d > 0) { hot = 1 - d / 140; sx += (dx / d) * hot * 28; sy += (dy / d) * hot * 28; }
-        if (wave >= 0) hot = Math.max(hot, 1 - Math.abs(Math.hypot(sx - px, sy - py) - wave) / 40);
-        const size = 0.8 + f * 1.8 + hot * 2.2, alpha = 0.12 + f * 0.78;
-        const g = (68 + (1 - hot) * 187) | 0;
-        ctx.fillStyle = hot > 0.05 ? `rgba(239,${g},${g},${alpha})` : `rgba(255,255,255,${alpha})`;
-        ctx.fillRect(sx - size / 2, sy - size / 2, size, size);
-      }
-    }
-
-    resize();
-    addEventListener("resize", resize);
     addEventListener("pointermove", move, { passive: true });
-    addEventListener("pointerdown", down);
-    if (!reduce) raf = requestAnimationFrame(draw);
-    return () => {
-      cancelAnimationFrame(raf);
-      removeEventListener("resize", resize);
-      removeEventListener("pointermove", move);
-      removeEventListener("pointerdown", down);
-    };
+    return () => removeEventListener("pointermove", move);
   }, []);
 
-  return <canvas ref={ref} className="stage" aria-hidden="true" />;
+  const pick = (i: number) => { setIdx(i); setAuto(false); };
+
+  return (
+    <div className="showcase">
+      <div className="sc-inner" ref={ref}>
+        <div className="win editor" aria-hidden="true">
+          <div className="bar"><i /><i /><i /><span>App.tsx</span></div>
+          <Typing key={code} text={code} />
+        </div>
+        <div className="win browser" aria-hidden="true">
+          <div className="bar"><i /><i /><i /><span>lacasadecor.com</span></div>
+          <div className="site">
+            <div className="site-nav"><b>La Casa</b><span>Shop · Rooms · About</span></div>
+            <div className="site-hero"><p>Spaces that<br />feel like home</p></div>
+            <div className="tiles"><span /><span /><span /></div>
+          </div>
+        </div>
+        <div className="sc-phone" style={{ "--c": app.color } as CSSProperties}>
+          <div className="notch" />
+          <div className="ph-screen">
+            <p className="ph-app">{app.name}</p>
+            <p className="ph-title">{app.title}</p>
+            <p className="ph-sub">{app.sub}</p>
+            {app.rows ? (
+              <ul className="orders">{app.rows.map((r) => <li key={r}>{r}<span /></li>)}</ul>
+            ) : (
+              <div className="slots">
+                {SLOTS.map((s, i) => (
+                  <button key={s} aria-pressed={i === slot} onClick={() => { setSlot(i); setAuto(false); }}>{s}</button>
+                ))}
+              </div>
+            )}
+            <span className="ph-cta">{app.cta}</span>
+          </div>
+        </div>
+      </div>
+      <div className="switch" role="tablist" aria-label="Mobile apps">
+        {APPS.map((a, i) => (
+          <button key={a.name} role="tab" aria-selected={i === idx} onClick={() => pick(i)}>{a.name}</button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 /** Adds `.in` to every `.reveal` element as it scrolls into view. */
